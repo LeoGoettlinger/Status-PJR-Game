@@ -1,9 +1,9 @@
 {
-  "killSwitchActive": false,
-  "statusLevel": "operational",
-  "shortGameMessage": "Alle Systeme operational.",
+  "killSwitchActive": true,
+  "statusLevel": "down",
+  "shortGameMessage": "Alle Systeme offline.",
   "title": "Auth-Server-Status",
-  "detailedMessage": "Alle Game-Server und Dienste laufen normal. Keine bekannten Probleme.",
+  "detailedMessage": "Alle Game-Server und Dienste laufen nicht. Wir arbeiten dran!",
   "estimatedEnd": null,
   "lastUpdated": "2026-11-15T15:30:00Z",
   "incidentHistory": [
