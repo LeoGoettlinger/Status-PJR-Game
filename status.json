@@ -1,0 +1,26 @@
+{
+  "killSwitchActive": false,
+  "statusLevel": "operational",
+  "shortGameMessage": "Alle Systeme operational.",
+  "title": "Server-Status",
+  "detailedMessage": "Alle Game-Server und Dienste laufen normal. Keine bekannten Probleme.",
+  "estimatedEnd": null,
+  "lastUpdated": "2026-11-15T15:30:00Z",
+  "incidentHistory": [
+    {
+      "date": "2026-11-10T14:00:00Z",
+      "title": "Geplante Wartung",
+      "description": "Wartung der Datenbank-Server für Performance-Optimierungen. Dauer: ca. 2 Stunden."
+    },
+    {
+      "date": "2026-11-05T09:30:00Z",
+      "title": "Kurzzeitige Störung",
+      "description": "Temporäre Verbindungsprobleme aufgrund eines Netzwerk-Ausfalls beim Provider. Behoben nach 45 Minuten."
+    },
+    {
+      "date": "2026-10-28T20:00:00Z",
+      "title": "Hotfix-Deployment",
+      "description": "Notfall-Patch für einen kritischen Bug im Matchmaking. Server waren 30 Minuten offline."
+    }
+  ]
+}

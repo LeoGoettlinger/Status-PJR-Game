@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Server-Status</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ===== CSS VARIABLES & THEME ===== */
+    :root {
+      /* Colors - Dark Gaming Theme */
+      --bg-primary: #0a0e14;
+      --bg-secondary: #111820;
+      --bg-card: rgba(17, 24, 32, 0.85);
+      --bg-card-hover: rgba(22, 32, 42, 0.9);
+      --border: rgba(100, 116, 139, 0.25);
+      --border-bright: rgba(100, 116, 139, 0.4);
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-primary: #22d3ee;      /* Cyan */
+      --accent-secondary: #a855f7;     /* Purple */
+      --accent-glow: rgba(34, 211, 238, 0.4);
+
+      /* Status Colors */
+      --status-operational: #22c55e;   /* Green */
+      --status-maintenance: #f59e0b;   /* Amber */
+      --status-outage: #ef4444;        /* Red */
+      --status-kill: #dc2626;          /* Darker Red for kill switch */
+
+      /* Typography */
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-ui: 'Space Grotesk', sans-serif;
+
+      /* Spacing */
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+
+      /* Border Radius */
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-full: 9999px;
+
+      /* Transitions */
+      --transition-fast: 150ms ease;
+      --transition-normal: 250ms ease;
+
+      /* Glassmorphism */
+      --glass-bg: rgba(17, 24, 32, 0.7);
+      --glass-border: rgba(148, 163, 184, 0.1);
+      --glass-blur: blur(20px);
+    }
+
+    /* ===== RESET & BASE ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    body {
+      font-family: var(--font-ui);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(34, 211, 238, 0.08), transparent),
+        radial-gradient(ellipse 60% 40% at 80% 100%, rgba(168, 85, 247, 0.06), transparent),
+        linear-gradient(180deg, var(--bg-primary), var(--bg-secondary));
+      z-index: -1;
+      animation: bgShift 20s ease-in-out infinite alternate;
+    }
+    @keyframes bgShift {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-2%, 2%) scale(1.02); }
+    }
+
+    /* ===== LAYOUT ===== */
+    .container {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: var(--space-xl) var(--space-md);
+    }
+
+    /* ===== TYPOGRAPHY ===== */
+    h1, h2, h3 { font-family: var(--font-ui); font-weight: 700; line-height: 1.2; }
+    h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); letter-spacing: -0.02em; }
+    h2 { font-size: clamp(1.25rem, 3vw, 1.5rem); }
+    p { font-size: 1rem; color: var(--text-secondary); }
+    .mono { font-family: var(--font-mono); font-size: 0.875rem; }
+
+    /* ===== STATUS BANNER ===== */
+    .status-banner {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      padding: var(--space-lg) var(--space-xl);
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: var(--glass-blur);
+      overflow: hidden;
+      margin-bottom: var(--space-xl);
+      transition: all var(--transition-normal);
+    }
+    .status-banner::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, var(--status-color), transparent);
+      opacity: 0.12;
+      pointer-events: none;
+    }
+    .status-banner::after {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: var(--status-color);
+      box-shadow: 0 0 20px var(--status-color);
+    }
+
+    .status-indicator {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+    .status-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--status-color);
+      box-shadow: 0 0 12px var(--status-color), 0 0 24px var(--status-color);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.9); }
+    }
+    .status-dot.kill-active { animation: pulseKill 1s ease-in-out infinite; }
+    @keyframes pulseKill {
+      0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px var(--status-color), 0 0 24px var(--status-color); }
+      50% { opacity: 0.4; transform: scale(0.85); box-shadow: 0 0 20px var(--status-color), 0 0 40px var(--status-color); }
+    }
+
+    .status-content { flex: 1; min-width: 0; z-index: 1; }
+    .status-title { font-size: 1.125rem; font-weight: 700; color: var(--text-primary); margin-bottom: var(--space-xs); }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--radius-full);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: var(--status-color);
+      color: #0a0e14;
+      box-shadow: 0 0 16px var(--status-color);
+    }
+
+    /* ===== INFO CARDS ===== */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: var(--space-md);
+      margin-bottom: var(--space-xl);
+    }
+    .info-card {
+      padding: var(--space-md) var(--space-lg);
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: var(--glass-blur);
+      transition: all var(--transition-fast);
+    }
+    .info-card:hover { border-color: var(--border-bright); background: var(--bg-card-hover); }
+    .info-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: var(--space-xs);
+    }
+    .info-value { font-size: 0.95rem; color: var(--text-primary); font-weight: 500; word-break: break-word; }
+
+    /* ===== DETAILED MESSAGE ===== */
+    .message-card {
+      padding: var(--space-lg);
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: var(--glass-blur);
+      margin-bottom: var(--space-xl);
+    }
+    .message-card h2 {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+      color: var(--text-primary);
+    }
+    .message-card h2::before {
+      content: '';
+      width: 8px; height: 8px;
+      border-radius: 2px;
+      background: var(--accent-primary);
+      box-shadow: 0 0 8px var(--accent-primary);
+    }
+    .message-text { white-space: pre-wrap; line-height: 1.7; }
+
+    /* ===== INCIDENT HISTORY ===== */
+    .history-section { margin-bottom: var(--space-xl); }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--space-md);
+    }
+    .section-header h2 {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .section-header h2::before {
+      content: '';
+      width: 8px; height: 8px;
+      border-radius: 2px;
+      background: var(--accent-secondary);
+      box-shadow: 0 0 8px var(--accent-secondary);
+    }
+
+    .timeline {
+      position: relative;
+      padding-left: var(--space-lg);
+    }
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 8px;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(180deg, var(--accent-primary), transparent);
+      opacity: 0.3;
+    }
+    .timeline-item {
+      position: relative;
+      padding: var(--space-md) 0 var(--space-md) var(--space-lg);
+    }
+    .timeline-item:last-child { padding-bottom: 0; }
+    .timeline-item::before {
+      content: '';
+      position: absolute;
+      left: -12px;
+      top: var(--space-md);
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--bg-primary);
+      border: 2px solid var(--accent-primary);
+      box-shadow: 0 0 0 4px var(--bg-primary), 0 0 12px var(--accent-primary);
+      z-index: 1;
+    }
+    .timeline-date { font-size: 0.75rem; color: var(--text-muted); margin-bottom: var(--space-xs); }
+    .timeline-title { font-size: 0.95rem; font-weight: 600; color: var(--text-primary); margin-bottom: var(--space-xs); }
+    .timeline-desc { font-size: 0.875rem; color: var(--text-secondary); line-height: 1.6; }
+
+    /* ===== RELOAD BUTTON ===== */
+    .reload-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      width: 100%;
+      max-width: 280px;
+      margin: 0 auto var(--space-xl);
+      padding: var(--space-md) var(--space-xl);
+      border: none;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: var(--bg-primary);
+      font-family: var(--font-ui);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      box-shadow: 0 4px 24px rgba(34, 211, 238, 0.3);
+    }
+    .reload-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(34, 211, 238, 0.45);
+    }
+    .reload-btn:active:not(:disabled) { transform: translateY(0); }
+    .reload-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .reload-btn .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid transparent;
+      border-top-color: var(--bg-primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: none;
+    }
+    .reload-btn.loading .spinner { display: block; }
+    .reload-btn.loading .btn-text { opacity: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== LOADING SKELETON ===== */
+    .skeleton {
+      background: linear-gradient(90deg, var(--bg-card) 25%, rgba(100,116,139,0.1) 50%, var(--bg-card) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s ease-in-out infinite;
+      border-radius: var(--radius-sm);
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .skeleton-banner { height: 80px; border-radius: var(--radius-lg); }
+    .skeleton-card { height: 100px; border-radius: var(--radius-md); }
+    .skeleton-text { height: 16px; border-radius: var(--radius-sm); margin: var(--space-sm) 0; }
+    .skeleton-text.short { width: 60%; }
+    .skeleton-text.medium { width: 85%; }
+    .skeleton-text.long { width: 100%; }
+
+    /* ===== ERROR STATE ===== */
+    .error-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: var(--space-2xl);
+      gap: var(--space-md);
+    }
+    .error-state.visible { display: flex; }
+    .error-icon {
+      width: 64px; height: 64px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--status-outage);
+    }
+    .error-state h2 { color: var(--text-primary); }
+    .error-state p { max-width: 400px; }
+    .error-state .reload-btn { max-width: 100%; }
+
+    /* ===== FOOTER ===== */
+    .footer {
+      text-align: center;
+      padding: var(--space-xl) var(--space-md);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      border-top: 1px solid var(--border);
+      margin-top: var(--space-xl);
+    }
+    .footer a { color: var(--accent-primary); text-decoration: none; transition: color var(--transition-fast); }
+    .footer a:hover { color: var(--accent-secondary); }
+
+    /* ===== REDUCED MOTION ===== */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 480px) {
+      .container { padding: var(--space-lg) var(--space-sm); }
+      .status-banner { padding: var(--space-md); gap: var(--space-sm); }
+      .status-indicator { width: 40px; height: 40px; }
+      .info-grid { grid-template-columns: 1fr; }
+      .timeline { padding-left: var(--space-md); }
+      .timeline-item::before { left: -10px; width: 10px; height: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- ===== STATUS BANNER (Skeleton shown while loading) ===== -->
+    <div class="status-banner" id="statusBanner" aria-live="polite">
+      <div class="skeleton skeleton-banner" id="bannerSkeleton"></div>
+      <div class="status-indicator" id="statusIndicator" hidden>
+        <div class="status-dot" id="statusDot"></div>
+      </div>
+      <div class="status-content" id="statusContent" hidden>
+        <div class="status-title" id="statusTitle"></div>
+        <span class="status-badge" id="statusBadge"></span>
+      </div>
+    </div>
+
+    <!-- ===== INFO CARDS ===== -->
+    <div class="info-grid" id="infoGrid" hidden>
+      <div class="info-card">
+        <div class="info-label">Letzte Aktualisierung</div>
+        <div class="info-value mono" id="lastUpdated"></div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">Voraussichtliches Ende</div>
+        <div class="info-value mono" id="estimatedEnd"></div>
+      </div>
+    </div>
+    <div class="skeleton skeleton-card" id="infoSkeleton1"></div>
+    <div class="skeleton skeleton-card" id="infoSkeleton2"></div>
+
+    <!-- ===== DETAILED MESSAGE ===== -->
+    <div class="message-card" id="messageCard" hidden>
+      <h2>Ausführliche Meldung</h2>
+      <p class="message-text" id="detailedMessage"></p>
+    </div>
+    <div class="skeleton skeleton-text long" id="messageSkeleton1"></div>
+    <div class="skeleton skeleton-text medium" id="messageSkeleton2"></div>
+
+    <!-- ===== INCIDENT HISTORY ===== -->
+    <section class="history-section" id="historySection" hidden>
+      <div class="section-header">
+        <h2>Vergangene Meldungen</h2>
+      </div>
+      <div class="timeline" id="timeline"></div>
+    </section>
+    <div class="skeleton skeleton-text long" id="historySkeleton1"></div>
+    <div class="skeleton skeleton-text medium" id="historySkeleton2"></div>
+    <div class="skeleton skeleton-text short" id="historySkeleton3"></div>
+
+    <!-- ===== RELOAD BUTTON ===== -->
+    <button class="reload-btn" id="reloadBtn" type="button" aria-label="Status neu laden">
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="btn-text">Status neu laden</span>
+    </button>
+
+    <!-- ===== ERROR STATE ===== -->
+    <div class="error-state" id="errorState" role="alert">
+      <div class="error-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+      </div>
+      <h2>Fehler beim Laden</h2>
+      <p>Die Status-Daten konnten nicht abgerufen werden. Prüfe deine Verbindung und versuche es erneut.</p>
+      <button class="reload-btn" id="errorReloadBtn" type="button">
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="btn-text">Erneut versuchen</span>
+      </button>
+    </div>
+
+    <!-- ===== FOOTER ===== -->
+    <footer class="footer">
+      <p>Datenquelle: <code class="mono">status.json</code> &mdash; Gehostet auf GitHub Pages</p>
+    </footer>
+  </div>
+
+  <script>
+    // ===== CONFIGURATION =====
+    const CONFIG = {
+      statusFile: './status.json',
+      cacheBustParam: 't',          // Query parameter for cache busting
+      retryDelay: 1000,             // ms before retry button enables
+    };
+
+    // ===== STATE =====
+    let currentStatus = null;
+
+    // ===== DOM ELEMENTS =====
+    const els = {
+      // Banner
+      banner: document.getElementById('statusBanner'),
+      bannerSkeleton: document.getElementById('bannerSkeleton'),
+      indicator: document.getElementById('statusIndicator'),
+      dot: document.getElementById('statusDot'),
+      title: document.getElementById('statusTitle'),
+      badge: document.getElementById('statusBadge'),
+
+      // Info cards
+      infoGrid: document.getElementById('infoGrid'),
+      infoSkeleton1: document.getElementById('infoSkeleton1'),
+      infoSkeleton2: document.getElementById('infoSkeleton2'),
+      lastUpdated: document.getElementById('lastUpdated'),
+      estimatedEnd: document.getElementById('estimatedEnd'),
+
+      // Message
+      messageCard: document.getElementById('messageCard'),
+      messageSkeleton1: document.getElementById('messageSkeleton1'),
+      messageSkeleton2: document.getElementById('messageSkeleton2'),
+      detailedMessage: document.getElementById('detailedMessage'),
+
+      // History
+      historySection: document.getElementById('historySection'),
+      historySkeleton1: document.getElementById('historySkeleton1'),
+      historySkeleton2: document.getElementById('historySkeleton2'),
+      historySkeleton3: document.getElementById('historySkeleton3'),
+      timeline: document.getElementById('timeline'),
+
+      // Buttons & Errors
+      reloadBtn: document.getElementById('reloadBtn'),
+      errorReloadBtn: document.getElementById('errorReloadBtn'),
+      errorState: document.getElementById('errorState'),
+    };
+
+    // ===== HELPER FUNCTIONS =====
+
+    /**
+     * Format ISO timestamp to German locale string
+     * @param {string|null} iso - ISO 8601 timestamp
+     * @returns {string} Formatted date/time or fallback
+     */
+    function formatDateTime(iso) {
+      if (!iso) return '—';
+      try {
+        const date = new Date(iso);
+        return date.toLocaleString('de-DE', {
+          day: '2-digit', month: '2-digit', year: 'numeric',
+          hour: '2-digit', minute: '2-digit', second: '2-digit',
+          timeZoneName: 'short'
+        });
+      } catch { return iso; }
+    }
+
+    /**
+     * Get status configuration (color, label) based on statusLevel and killSwitchActive
+     * @param {Object} data - Status data from JSON
+     * @returns {Object} { color, label, bgClass }
+     */
+    function getStatusConfig(data) {
+      // Kill switch takes priority
+      if (data.killSwitchActive) {
+        return {
+          color: 'var(--status-kill)',
+          label: 'KILL SWITCH AKTIV',
+          bgClass: 'status-kill'
+        };
+      }
+
+      switch (data.statusLevel) {
+        case 'operational':
+          return {
+            color: 'var(--status-operational)',
+            label: 'OPERATIONAL',
+            bgClass: 'status-operational'
+          };
+        case 'maintenance':
+          return {
+            color: 'var(--status-maintenance)',
+            label: 'WARTUNG',
+            bgClass: 'status-maintenance'
+          };
+        case 'outage':
+          return {
+            color: 'var(--status-outage)',
+            label: 'STÖRUNG',
+            bgClass: 'status-outage'
+          };
+        default:
+          return {
+            color: 'var(--text-muted)',
+            label: 'UNBEKANNT',
+            bgClass: ''
+          };
+      }
+    }
+
+    /**
+     * Apply status styling to banner elements
+     * @param {Object} config - Status config from getStatusConfig
+     */
+    function applyStatusStyle(config) {
+      // Set CSS custom property for banner gradient/bar
+      els.banner.style.setProperty('--status-color', config.color);
+
+      // Update dot animation class
+      els.dot.classList.remove('kill-active');
+      if (config.bgClass === 'status-kill') {
+        els.dot.classList.add('kill-active');
+      }
+    }
+
+    /**
+     * Show/hide skeletons vs real content
+     * @param {boolean} isLoading - True to show skeletons
+     */
+    function setLoadingState(isLoading) {
+      const skeletonIds = [
+        'bannerSkeleton', 'infoSkeleton1', 'infoSkeleton2',
+        'messageSkeleton1', 'messageSkeleton2',
+        'historySkeleton1', 'historySkeleton2', 'historySkeleton3'
+      ];
+      const contentIds = [
+        'indicator', 'title', 'badge',
+        'infoGrid', 'messageCard', 'historySection'
+      ];
+
+      skeletonIds.forEach(id => {
+        els[id].hidden = !isLoading;
+      });
+      contentIds.forEach(id => {
+        els[id].hidden = isLoading;
+      });
+
+      els.reloadBtn.disabled = isLoading;
+      els.reloadBtn.classList.toggle('loading', isLoading);
+    }
+
+    /**
+     * Show error state, hide everything else
+     */
+    function showError() {
+      setLoadingState(false);
+      // Hide all content
+      ['indicator', 'title', 'badge', 'infoGrid', 'messageCard', 'historySection'].forEach(id => {
+        els[id].hidden = true;
+      });
+      // Hide skeletons
+      ['bannerSkeleton', 'infoSkeleton1', 'infoSkeleton2',
+       'messageSkeleton1', 'messageSkeleton2',
+       'historySkeleton1', 'historySkeleton2', 'historySkeleton3'].forEach(id => {
+        els[id].hidden = true;
+      });
+      els.errorState.classList.add('visible');
+      els.reloadBtn.disabled = false;
+      els.reloadBtn.classList.remove('loading');
+    }
+
+    /**
+     * Hide error state
+     */
+    function hideError() {
+      els.errorState.classList.remove('visible');
+    }
+
+    /**
+     * Render incident history timeline
+     * @param {Array} history - Array of incident objects
+     */
+    function renderHistory(history) {
+      if (!history || !history.length) {
+        els.timeline.innerHTML = '<p class="timeline-desc">Keine vergangenen Meldungen vorhanden.</p>';
+        return;
+      }
+
+      els.timeline.innerHTML = history.map(item => `
+        <div class="timeline-item">
+          <div class="timeline-date">${formatDateTime(item.date)}</div>
+          <div class="timeline-title">${escapeHtml(item.title)}</div>
+          <div class="timeline-desc">${escapeHtml(item.description)}</div>
+        </div>
+      `).join('');
+    }
+
+    /**
+     * Basic HTML escaping to prevent XSS
+     * @param {string} str - String to escape
+     * @returns {string} Escaped string
+     */
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ===== MAIN FETCH LOGIC =====
+
+    /**
+     * Fetch status.json with cache busting
+     * @returns {Promise<Object>} Parsed status data
+     */
+    async function fetchStatus() {
+      const url = `${CONFIG.statusFile}?${CONFIG.cacheBustParam}=${Date.now()}`;
+      const response = await fetch(url, { cache: 'no-store' });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return data;
+    }
+
+    /**
+     * Update UI with fetched status data
+     * @param {Object} data - Status data
+     */
+    function updateUI(data) {
+      currentStatus = data;
+      const config = getStatusConfig(data);
+
+      // Apply dynamic colors
+      applyStatusStyle(config);
+
+      // Banner content
+      els.title.textContent = data.title || 'Server-Status';
+      els.badge.textContent = config.label;
+
+      // Info cards
+      els.lastUpdated.textContent = formatDateTime(data.lastUpdated);
+      els.estimatedEnd.textContent = data.estimatedEnd ? formatDateTime(data.estimatedEnd) : '—';
+
+      // Detailed message
+      els.detailedMessage.textContent = data.detailedMessage || 'Keine weiteren Details verfügbar.';
+
+      // History
+      renderHistory(data.incidentHistory);
+
+      // Show content, hide skeletons
+      setLoadingState(false);
+      hideError();
+    }
+
+    /**
+     * Load status data and update UI
+     */
+    async function loadStatus() {
+      setLoadingState(true);
+      hideError();
+
+      try {
+        const data = await fetchStatus();
+        updateUI(data);
+      } catch (err) {
+        console.error('[Status] Failed to load:', err);
+        showError();
+      }
+    }
+
+    // ===== EVENT LISTENERS =====
+    els.reloadBtn.addEventListener('click', loadStatus);
+    els.errorReloadBtn.addEventListener('click', loadStatus);
+
+    // ===== INITIALIZATION =====
+    // Load on page load
+    loadStatus();
+
+    // Optional: Auto-refresh every 60 seconds (comment out if not desired)
+    // setInterval(loadStatus, 60000);
+  </script>
+</body>
+</html>
