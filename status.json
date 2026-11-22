@@ -1,11 +1,11 @@
 {
   "killSwitchActive": true,
-  "statusLevel": "down",
+  "statusLevel": "outage",
   "shortGameMessage": "Alle Systeme offline.",
   "title": "Auth-Server-Status",
   "detailedMessage": "Alle Game-Server und Dienste laufen nicht. Wir arbeiten dran!",
   "estimatedEnd": null,
-  "lastUpdated": "2026-11-15T15:30:00Z",
+  "lastUpdated": "2026-11-22T15:07:00Z",
   "incidentHistory": [
     {
       "date": "2026-11-10T14:00:00Z",
